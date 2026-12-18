@@ -7,8 +7,29 @@ const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 25000,
+  // Accommodate Render Free Tier cold-start wake times (~30-50s)
+  timeout: 65000,
 });
+
+// Retry idempotent GET probes once if Render is waking from hibernation (502/503)
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config;
+    const status = error.response?.status;
+    if (
+      config &&
+      config.method === 'get' &&
+      !config._retriedWake &&
+      (status === 502 || status === 503 || error.code === 'ECONNABORTED')
+    ) {
+      config._retriedWake = true;
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      return apiClient(config);
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const compressPrompt = async (payload) => {
   const response = await apiClient.post('/compress', payload);
