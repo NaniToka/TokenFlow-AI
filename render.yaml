@@ -1,12 +1,19 @@
 services:
   - type: web
     name: tokenflow-ai
-    env: python
+    runtime: python
     region: oregon
     plan: free
     buildCommand: "./build.sh"
-    startCommand: "cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    startCommand: "cd backend && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"
+    healthCheckPath: /api/v1/health
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=384
       - key: GEMINI_API_KEY
         sync: false
       - key: ENVIRONMENT
