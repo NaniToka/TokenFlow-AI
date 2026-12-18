@@ -161,8 +161,8 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 _SERVER_START_TIME = time.time()
 
 
-@app.get("/health", tags=["Core"], response_model=HealthStatus)
-@app.get("/api/v1/health", tags=["Core"], response_model=HealthStatus)
+@app.api_route("/health", methods=["GET", "HEAD"], tags=["Core"], response_model=HealthStatus)
+@app.api_route("/api/v1/health", methods=["GET", "HEAD"], tags=["Core"], response_model=HealthStatus)
 def health_check():
     """System health check with LLM connectivity, circuit breaker state, and feature flags."""
     container = get_container()
@@ -751,7 +751,7 @@ if frontend_dist and os.path.exists(frontend_dist):
     if os.path.exists(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def catch_all(full_path: str):
         if (
             full_path.startswith("api/")
