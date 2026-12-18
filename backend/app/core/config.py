@@ -7,6 +7,7 @@ Loads from .env files with pydantic-settings validation.
 
 from enum import Enum
 from functools import lru_cache
+from typing import Any
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -99,6 +100,8 @@ class Settings(BaseSettings):
     WORKERS: int = 1
     ALLOWED_ORIGINS: list[str] | str = "http://localhost:3000,http://localhost:5173"
     RATE_LIMIT_PER_MINUTE: str = "60/minute"
+    RENDER_EXTERNAL_URL: str = ""
+    GEMINI_API_KEY_ENV: str = Field(default="", validation_alias="GEMINI_API_KEY")
 
     # --- Nested configs ---
     llm: LLMConfig = Field(default_factory=LLMConfig)
@@ -113,11 +116,26 @@ class Settings(BaseSettings):
         env_nested_delimiter="__",
     )
 
+    def model_post_init(self, __context: Any) -> None:
+        if (
+            not self.llm.GEMINI_API_KEY
+            and self.GEMINI_API_KEY_ENV
+            and not self.GEMINI_API_KEY_ENV.startswith("your_")
+        ):
+            self.llm.GEMINI_API_KEY = self.GEMINI_API_KEY_ENV
+
     @property
     def cors_origins(self) -> list[str]:
         if isinstance(self.ALLOWED_ORIGINS, str):
-            return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
-        return self.ALLOWED_ORIGINS
+            origins = [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+        else:
+            origins = list(self.ALLOWED_ORIGINS)
+
+        if self.RENDER_EXTERNAL_URL:
+            ext = self.RENDER_EXTERNAL_URL.rstrip("/")
+            if ext and ext not in origins:
+                origins.append(ext)
+        return origins
 
     @property
     def is_production(self) -> bool:
